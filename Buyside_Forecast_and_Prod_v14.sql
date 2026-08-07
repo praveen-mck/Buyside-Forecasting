@@ -7397,78 +7397,91 @@ FROM joined;
 select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORWARD_BUYSIDE_SCORE_v1 order by  mtrl_num, forecast_month limit 100
 
 
---Buyside table to Jon v2
-CREATE OR REPLACE TABLE uspd_analytics_den.analytics_gold.BUYSIDE_FORECASTS_07272026_v1 AS
+
+--PROD final table - Buyside table to Jon v2
+CREATE OR REPLACE TABLE uspd_analytics_den.analytics_gold.BUYSIDE_FORECASTS_07292026_v1 AS
 
 SELECT DISTINCT
+    /* ======================================================
+       LOAD METADATA
+       ====================================================== */
 
-    mtrl_num,
-    ndc_num,
+    CURRENT_TIMESTAMP()                                        AS load_ts,
 
-    forecast_month AS calendar_forecast_month,
+    CAST(CURRENT_TIMESTAMP() AS DATE)                          AS load_date,
 
-    CASE
-        WHEN MONTH(forecast_month) >= 4
-        THEN CONCAT('FY', CAST(YEAR(forecast_month) + 1 AS STRING))
-        ELSE CONCAT('FY', CAST(YEAR(forecast_month) AS STRING))
-    END AS fiscal_year,
+    DATE_FORMAT(CURRENT_TIMESTAMP(),'HH:mm')                   AS load_time,
+
+    DATE_FORMAT(CURRENT_TIMESTAMP(),'yyyy-MM')                 AS load_year_month,
+
+    /* ======================================================
+       FORECAST ORIGIN
+       ====================================================== */
+
+    DATE_FORMAT(jump_off_month,'yyyy-MM')                      AS fcst_origin_year_month,
+
+    /* ======================================================
+       FORECAST YEAR NUMBER
+       ====================================================== */
+
+    FLOOR(
+        MONTHS_BETWEEN(
+            forecast_month,
+            jump_off_month
+        ) / 12
+    )                                                          AS forecast_year_num,
+
+    /* ======================================================
+       CALENDAR MONTH
+       ====================================================== */
+
+    DATE_FORMAT(forecast_month,'yyyy-MM')                      AS forecast_cal_year_month,
+
+    /* ======================================================
+       FISCAL MONTH
+       McKesson:
+       Apr=P01
+       ...
+       Mar=P12
+       ====================================================== */
 
     CONCAT(
-        'P',
+        CASE
+            WHEN MONTH(forecast_month) >= 4
+            THEN YEAR(forecast_month) + 1
+            ELSE YEAR(forecast_month)
+        END,
+        '-',
         LPAD(
-            CAST(
-                CASE
-                    WHEN MONTH(forecast_month) >= 4
-                        THEN MONTH(forecast_month) - 3
-                    ELSE MONTH(forecast_month) + 9
-                END
-            AS STRING),
+            CASE
+                WHEN MONTH(forecast_month) >= 4
+                THEN MONTH(forecast_month) - 3
+                ELSE MONTH(forecast_month) + 9
+            END,
             2,
             '0'
         )
-    ) AS fiscal_month,
+    ) AS forecast_fiscal_year_month,
 
-    CASE
-        WHEN MONTH(forecast_month) >= 4
-        THEN
-            CONCAT(
-                'FY',
-                CAST(YEAR(forecast_month) + 1 AS STRING),
-                '-P',
-                LPAD(
-                    CAST(MONTH(forecast_month) - 3 AS STRING),
-                    2,
-                    '0'
-                )
-            )
-        ELSE
-            CONCAT(
-                'FY',
-                CAST(YEAR(forecast_month) AS STRING),
-                '-P',
-                LPAD(
-                    CAST(MONTH(forecast_month) + 9 AS STRING),
-                    2,
-                    '0'
-                )
-            )
-    END AS fiscal_year_month,
 
+
+    mtrl_num,
+    ndc_num,
     projected_buy_profit_score_rate AS buyside_rate_forecast
 
 FROM uspd_analytics_den.analytics_gold.BUYSIDE_FORWARD_BUYSIDE_SCORE_v1
 
 ORDER BY
     mtrl_num,
-    calendar_forecast_month;
+    forecast_cal_year_month;
 
 
-select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORWARD_BUYSIDE_SCORE_v1;
+--select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORWARD_BUYSIDE_SCORE_v1;
 
-select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORECASTS_07272026_v1 limit 100;
+--select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORECASTS_07272026_v1 limit 100;
 
-select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORECASTS_07272026_v1
-where buyside_rate_forecast is null;
+--select * from uspd_analytics_den.analytics_gold.BUYSIDE_FORECASTS_07272026_v1
+--where buyside_rate_forecast is null;
 
 --Table for UAT:
 -- select * from uspd_analytics_den.analytics_gold.BUYSIDE_BT_EVAL_DETAIL_CLEAN_v6;
